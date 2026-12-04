@@ -1,0 +1,51 @@
+name: Build Kernel
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout source (+ submodules)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison curl flex cpio git zip dwarves \
+            gcc-arm-linux-gnueabi gcc-aarch64-linux-gnu \
+            libelf-dev libssl-dev python3 clang lld llvm llvm-dev
+
+      - name: Build kernel
+        shell: bash
+        run: bash .github/scripts/build.sh 2>&1 | tee log.txt
+
+      - name: Upload kernel zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: lavender
+          path: AnyKernel/lavender.zip
+          if-no-files-found: error
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log
+          path: log.txt
+          if-no-files-found: ignore
